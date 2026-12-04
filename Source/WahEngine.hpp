@@ -1,5 +1,6 @@
 #pragma once
 
+#include <atomic>
 #include <vector>
 
 #include "StateVariableFilter.hpp"
@@ -21,6 +22,10 @@ public:
 	// Worst-case ringing (highest Q at the lowest frequency) until it decays by 90 dB: t = (90/20)·ln(10)·Q/(π·f) ≈ 3.3·Q/f.
 	static constexpr float tailSeconds = 3.3f * maximumQ / minimumFrequencyHz;
 
+	float getCurrentCutoffHz() const;
+	float getCurrentQ() const;
+	float getCurrentMix() const;
+
 private:
 	static constexpr float smoothingSeconds = 0.02f;
 
@@ -30,6 +35,10 @@ private:
 	float smoothedLogQ = 0.0f;
 	float smoothedMix = 1.0f;
 	float smoothingCoefficient = 1.0f;
+
+	std::atomic<float> currentCutoffHz{minimumFrequencyHz};
+	std::atomic<float> currentQ{minimumQ};
+	std::atomic<float> currentMix{1.0f};
 
 	static float cutoffForPedal(const float pedal);
 };

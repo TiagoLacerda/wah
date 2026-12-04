@@ -10,6 +10,10 @@ void WahEngine::prepare(const double sampleRate, const int numChannels, const fl
 	smoothedLogQ = std::log(initialQ);
 	smoothedMix = initialMix;
 
+	currentCutoffHz.store(cutoffForPedal(initialPedal), std::memory_order_relaxed);
+	currentQ.store(initialQ, std::memory_order_relaxed);
+	currentMix.store(initialMix, std::memory_order_relaxed);
+
 	smoothingCoefficient = 1.0f - std::exp(-1.0f / (smoothingSeconds * static_cast<float>(sampleRate)));
 }
 
@@ -45,6 +49,25 @@ void WahEngine::process(float *const *channels, const int numChannels, const int
 			data[sample] = smoothedMix * wet + (1.0f - smoothedMix) * dry;
 		}
 	}
+
+	currentCutoffHz.store(std::exp(smoothedLogCutoff), std::memory_order_relaxed);
+	currentQ.store(std::exp(smoothedLogQ), std::memory_order_relaxed);
+	currentMix.store(smoothedMix, std::memory_order_relaxed);
+}
+
+float WahEngine::getCurrentCutoffHz() const
+{
+	return currentCutoffHz.load(std::memory_order_relaxed);
+}
+
+float WahEngine::getCurrentQ() const
+{
+	return currentQ.load(std::memory_order_relaxed);
+}
+
+float WahEngine::getCurrentMix() const
+{
+	return currentMix.load(std::memory_order_relaxed);
 }
 
 float WahEngine::cutoffForPedal(const float pedal)

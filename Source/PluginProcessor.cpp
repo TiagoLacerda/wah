@@ -1,4 +1,7 @@
 #include "PluginProcessor.h"
+#include "PluginEditor.h"
+
+#include <algorithm>
 
 WahAudioProcessor::WahAudioProcessor() : AudioProcessor(BusesProperties().withInput("Input", juce::AudioChannelSet::stereo(), true).withOutput("Output", juce::AudioChannelSet::stereo(), true)), apvts(*this, nullptr, "Parameters", createParameters())
 {
@@ -24,10 +27,54 @@ void WahAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Mid
 
 	engine.process(buffer.getArrayOfWritePointers(), numInputChannels, numSamples, targetPedal, targetQ, targetMix);
 
+	writeAnalyserSamples(buffer, numInputChannels, numSamples);
+
 	for (int channel = numInputChannels; channel < getTotalNumOutputChannels(); ++channel)
 	{
 		buffer.copyFrom(channel, 0, buffer, 0, 0, numSamples);
 	}
+}
+
+void WahAudioProcessor::writeAnalyserSamples(const juce::AudioBuffer<float> &buffer, const int numChannels, const int numSamples)
+{
+	const float channelScale = 1.0f / static_cast<float>(numChannels);
+
+	auto scope = analyserFifo.write(numSamples);
+
+	int sample = 0;
+
+	scope.forEach([&](const int index)
+		{
+			float sum = 0.0f;
+
+			for (int channel = 0; channel < numChannels; ++channel)
+			{
+				sum += buffer.getSample(channel, sample);
+			}
+
+			analyserBuffer[static_cast<size_t>(index)] = sum * channelScale;
+
+			++sample;
+		});
+}
+
+int WahAudioProcessor::readAnalyserSamples(float *destination, const int maxSamples)
+{
+	auto scope = analyserFifo.read(std::min(maxSamples, analyserFifo.getNumReady()));
+
+	int count = 0;
+
+	scope.forEach([&](const int index)
+		{
+			destination[count++] = analyserBuffer[static_cast<size_t>(index)];
+		});
+
+	return count;
+}
+
+juce::AudioProcessorEditor *WahAudioProcessor::createEditor()
+{
+	return new WahAudioProcessorEditor(*this);
 }
 
 bool WahAudioProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
