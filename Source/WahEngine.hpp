@@ -17,7 +17,7 @@ private:
 	static constexpr float maximumFrequencyHz = 2000.0f;
 	static constexpr float q = 5.0f;
 
-	static constexpr float pedalSmoothingSeconds = 0.02f;
+	static constexpr float smoothingSeconds = 0.02f;
 
 public:
 	static constexpr float tailSeconds = 3.3f * q / minimumFrequencyHz;
@@ -25,7 +25,9 @@ public:
 private:
 	std::vector<StateVariableFilter> filters;
 
-	float smoothedPedal = 0.0f;
+	float smoothedLogCutoff = 0.0f;
 	float smoothedMix = 1.0f;
 	float smoothingCoefficient = 1.0f;
+
+	static float cutoffForPedal(const float pedal);
 };

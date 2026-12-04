@@ -6,20 +6,22 @@ void WahEngine::prepare(const double sampleRate, const int numChannels, const fl
 {
 	filters.assign(numChannels, StateVariableFilter(static_cast<float>(sampleRate)));
 
-	smoothedPedal = initialPedal;
+	smoothedLogCutoff = std::log(cutoffForPedal(initialPedal));
 	smoothedMix = initialMix;
 
-	smoothingCoefficient = 1.0f - std::exp(-1.0f / (pedalSmoothingSeconds * static_cast<float>(sampleRate)));
+	smoothingCoefficient = 1.0f - std::exp(-1.0f / (smoothingSeconds * static_cast<float>(sampleRate)));
 }
 
 void WahEngine::process(float *const *channels, const int numChannels, const int numSamples, const float targetPedal, const float targetMix)
 {
+	const float targetLogCutoff = std::log(cutoffForPedal(targetPedal));
+
 	for (int sample = 0; sample < numSamples; ++sample)
 	{
-		smoothedPedal += smoothingCoefficient * (targetPedal - smoothedPedal);
+		smoothedLogCutoff += smoothingCoefficient * (targetLogCutoff - smoothedLogCutoff);
 		smoothedMix += smoothingCoefficient * (targetMix - smoothedMix);
 
-		const float cutoffHz = minimumFrequencyHz * std::pow(maximumFrequencyHz / minimumFrequencyHz, smoothedPedal);
+		const float cutoffHz = std::exp(smoothedLogCutoff);
 
 		for (int channel = 0; channel < numChannels; ++channel)
 		{
@@ -39,4 +41,9 @@ void WahEngine::process(float *const *channels, const int numChannels, const int
 			data[sample] = smoothedMix * wet + (1.0f - smoothedMix) * dry;
 		}
 	}
+}
+
+float WahEngine::cutoffForPedal(const float pedal)
+{
+	return minimumFrequencyHz * std::pow(maximumFrequencyHz / minimumFrequencyHz, pedal);
 }
