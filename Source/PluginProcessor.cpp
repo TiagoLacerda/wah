@@ -6,7 +6,7 @@ WahAudioProcessor::WahAudioProcessor() : AudioProcessor(BusesProperties().withIn
 
 void WahAudioProcessor::prepareToPlay(double sampleRate, int maximumExpectedSamplesPerBlock)
 {
-	engine.prepare(sampleRate, getTotalNumInputChannels(), apvts.getRawParameterValue("pedal")->load(), apvts.getRawParameterValue("mix")->load());
+	engine.prepare(sampleRate, getTotalNumInputChannels(), apvts.getRawParameterValue("pedal")->load(), apvts.getRawParameterValue("q")->load(), apvts.getRawParameterValue("mix")->load());
 
 	setLatencySamples(0);
 }
@@ -16,12 +16,13 @@ void WahAudioProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::Mid
 	juce::ScopedNoDenormals noDenormals;
 
 	const float targetPedal = apvts.getRawParameterValue("pedal")->load();
+	const float targetQ = apvts.getRawParameterValue("q")->load();
 	const float targetMix = apvts.getRawParameterValue("mix")->load();
 
 	const int numInputChannels = getTotalNumInputChannels();
 	const int numSamples = buffer.getNumSamples();
 
-	engine.process(buffer.getArrayOfWritePointers(), numInputChannels, numSamples, targetPedal, targetMix);
+	engine.process(buffer.getArrayOfWritePointers(), numInputChannels, numSamples, targetPedal, targetQ, targetMix);
 
 	for (int channel = numInputChannels; channel < getTotalNumOutputChannels(); ++channel)
 	{
@@ -77,6 +78,19 @@ juce::AudioProcessorValueTreeState::ParameterLayout WahAudioProcessor::createPar
 			juce::NormalisableRange<float>(0.0f, 1.0f),
 			0.5f,
 			percentAttributes));
+
+	// Q is heard in ratios like frequency, so the skew puts 5 (classic wah) at the slider's centre.
+	auto qRange = juce::NormalisableRange<float>(WahEngine::minimumQ, WahEngine::maximumQ, 0.01f);
+	qRange.setSkewForCentre(5.0f);
+
+	params.push_back(
+		std::make_unique<juce::AudioParameterFloat>(
+			"q",
+			"Q",
+			qRange,
+			5.0f,
+			juce::AudioParameterFloatAttributes().withStringFromValueFunction([](float value, int)
+				{ return juce::String(value, 1); })));
 
 	params.push_back(
 		std::make_unique<juce::AudioParameterFloat>(
